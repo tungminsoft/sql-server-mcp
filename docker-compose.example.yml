@@ -1,0 +1,22 @@
+# Mẫu chạy sql-server-mcp cạnh một app trong cùng mạng Docker.
+# App gọi:  http://sql-server-mcp:47201/mcp  với header  Authorization: Bearer <khoá>
+# Trang quản trị (trên chính máy chủ):  http://127.0.0.1:47201/
+services:
+  sql-server-mcp:
+    image: ghcr.io/tungminsoft/sql-server-mcp:latest
+    restart: unless-stopped
+    environment:
+      # Tên service mà app dùng để gọi /mcp. Trang quản trị vẫn chỉ nhận 127.0.0.1/localhost.
+      SQL_SERVER_MCP_ALLOWED_HOSTS: sql-server-mcp
+    volumes:
+      - sql-server-mcp-data:/data
+    ports:
+      # Chỉ gắn loopback: máy khác trong LAN không vào được. Bỏ hẳn dòng này nếu không cần trang quản trị.
+      - "127.0.0.1:47201:47201"
+
+  # app:
+  #   image: <app của bạn>
+  #   depends_on: [sql-server-mcp]
+
+volumes:
+  sql-server-mcp-data:

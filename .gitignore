@@ -1,0 +1,8 @@
+node_modules/
+out/
+*.log
+# Dữ liệu chạy thử: chứa chuỗi kết nối mã hoá, khoá và nhật ký.
+data/
+.env
+# Ban phat hanh dung boi scripts/build-release.mjs
+release/

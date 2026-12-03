@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sql-server-mcp - Quản trị</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>sql-server-mcp</h1>
+    <button id="logout" class="link" hidden>Đăng xuất</button>
+  </header>
+
+  <main>
+    <section id="view-setup" hidden>
+      <h2>Tạo mật khẩu quản trị</h2>
+      <p class="hint">Lần đầu mở trang. Mật khẩu này chỉ dùng cho trang quản trị trên máy chủ, không phải khoá cho app gọi MCP.</p>
+      <form id="setup-form" class="card narrow">
+        <label>Mật khẩu (ít nhất 8 ký tự)<input type="password" name="password" autocomplete="new-password" required minlength="8"></label>
+        <label>Nhập lại<input type="password" name="again" autocomplete="new-password" required minlength="8"></label>
+        <button type="submit">Tạo mật khẩu</button>
+        <p class="error" data-error></p>
+      </form>
+    </section>
+
+    <section id="view-login" hidden>
+      <h2>Đăng nhập</h2>
+      <form id="login-form" class="card narrow">
+        <label>Mật khẩu quản trị<input type="password" name="password" autocomplete="current-password" required></label>
+        <button type="submit">Đăng nhập</button>
+        <p class="error" data-error></p>
+        <p class="hint">Quên mật khẩu: chạy <code>sql-server-mcp reset-admin</code> trên máy chủ.</p>
+      </form>
+    </section>
+
+    <section id="view-main" hidden>
+      <nav class="tabs">
+        <button data-tab="connections" class="active">Kết nối</button>
+        <button data-tab="keys">Khoá truy cập</button>
+        <button data-tab="logs">Nhật ký</button>
+        <button data-tab="settings">Cài đặt</button>
+      </nav>
+
+      <div data-panel="connections">
+        <div class="toolbar"><button id="conn-new">+ Thêm kết nối</button></div>
+        <table class="list">
+          <thead><tr><th>Mã</th><th>Tên</th><th>Máy chủ</th><th>Database</th><th>Chế độ</th><th></th></tr></thead>
+          <tbody id="conn-rows"></tbody>
+        </table>
+        <form id="conn-form" class="card" hidden>
+          <h3 data-title>Kết nối</h3>
+          <label>Mã (chữ thường, số, - và _)<input name="id" required pattern="[a-z0-9][a-z0-9_\-]{0,47}"></label>
+          <label>Tên hiển thị<input name="name" required maxlength="80"></label>
+          <label>Chế độ
+            <select name="mode">
+              <option value="chi-doc">Chỉ đọc</option>
+              <option value="doc-ghi">Đọc - ghi</option>
+            </select>
+          </label>
+          <label>Chuỗi kết nối đọc<textarea name="readString" rows="2" autocomplete="off" spellcheck="false"></textarea></label>
+          <p class="hint">Nên dùng một login SQL chỉ có quyền <code>db_datareader</code>, không dùng <code>sa</code>: chế độ chỉ đọc chặn lệnh ghi bằng giao dịch tự huỷ, login đọc thật sự là lớp chặn thứ hai.</p>
+          <label data-write>Chuỗi kết nối ghi riêng (tuỳ chọn, để trống thì lệnh ghi dùng chuỗi đọc)<textarea name="writeString" rows="2" autocomplete="off" spellcheck="false"></textarea></label>
+          <label class="check" data-edit-only><input type="checkbox" name="clearWrite"> Xoá chuỗi ghi riêng đã lưu</label>
+          <p class="hint" data-edit-only>Đang sửa: để trống ô chuỗi là giữ nguyên chuỗi đã lưu. Chuỗi đã lưu không bao giờ hiện lại.</p>
+          <label class="check"><input type="checkbox" name="encrypt" checked> Mã hoá đường truyền (Encrypt)</label>
+          <label class="check"><input type="checkbox" name="trustServerCertificate" checked> Tin chứng chỉ máy chủ (TrustServerCertificate)</label>
+          <div class="actions">
+            <button type="button" data-test>Thử kết nối</button>
+            <button type="submit">Lưu</button>
+            <button type="button" class="secondary" data-cancel>Huỷ</button>
+          </div>
+          <p class="result" data-result></p>
+        </form>
+      </div>
+
+      <div data-panel="keys" hidden>
+        <div class="toolbar"><button id="key-new">+ Tạo khoá</button></div>
+        <div id="key-secret" class="card secret" hidden>
+          <strong>Khoá mới - chỉ hiện MỘT lần, chép ngay:</strong>
+          <div class="secret-row"><code data-secret></code><button type="button" data-copy-secret>Chép</button></div>
+          <p class="hint">Đóng hộp này là không xem lại được. Mất khoá thì tạo khoá mới và xoá khoá cũ.</p>
+          <button type="button" class="secondary" data-close-secret>Đã chép, đóng</button>
+        </div>
+        <table class="list">
+          <thead><tr><th>Tên</th><th>Kết nối</th><th>Quyền</th><th>Khoá</th><th>Dùng lần cuối</th><th></th></tr></thead>
+          <tbody id="key-rows"></tbody>
+        </table>
+        <form id="key-form" class="card" hidden>
+          <h3 data-title>Khoá</h3>
+          <label>Tên (người hoặc nhóm dùng khoá)<input name="name" required maxlength="80"></label>
+          <fieldset>
+            <legend>Kết nối được dùng</legend>
+            <div data-conn-checks></div>
+          </fieldset>
+          <label class="check"><input type="checkbox" name="canWrite"> Cho chạy lệnh ghi (chỉ áp dụng ở kết nối chế độ đọc - ghi)</label>
+          <div class="actions">
+            <button type="submit">Lưu</button>
+            <button type="button" class="secondary" data-cancel>Huỷ</button>
+          </div>
+          <p class="error" data-error></p>
+        </form>
+      </div>
+
+      <div data-panel="logs" hidden>
+        <div class="toolbar">
+          <label>Kết nối <select id="log-conn"><option value="">Tất cả</option></select></label>
+          <label>Khoá <select id="log-key"><option value="">Tất cả</option></select></label>
+          <button id="log-refresh">Tải lại</button>
+        </div>
+        <p class="hint">200 dòng mới nhất.</p>
+        <table class="list logs">
+          <thead><tr><th>Lúc</th><th>Kết nối</th><th>Việc</th><th>Ai</th><th>SQL / thay đổi</th><th>Dòng</th><th>ms</th><th>Lỗi</th></tr></thead>
+          <tbody id="log-rows"></tbody>
+        </table>
+      </div>
+
+      <div data-panel="settings" hidden>
+        <div class="card">
+          <h3>Cấu hình cho app</h3>
+          <p class="hint">Dán vào cấu hình MCP của app, rồi thêm header <code>Authorization</code> với giá trị <code>Bearer &lt;khoá&gt;</code> (khoá tạo ở tab Khoá truy cập). Cấu hình này không chứa khoá.</p>
+          <pre id="client-config"></pre>
+          <button type="button" id="copy-config">Chép cấu hình</button>
+        </div>
+        <form id="password-form" class="card narrow">
+          <h3>Đổi mật khẩu quản trị</h3>
+          <label>Mật khẩu hiện tại<input type="password" name="current" autocomplete="current-password" required></label>
+          <label>Mật khẩu mới (ít nhất 8 ký tự)<input type="password" name="next" autocomplete="new-password" required minlength="8"></label>
+          <label>Nhập lại<input type="password" name="again" autocomplete="new-password" required minlength="8"></label>
+          <button type="submit">Đổi mật khẩu</button>
+          <p class="error" data-error></p>
+        </form>
+      </div>
+    </section>
+  </main>
+  <div id="toast" hidden></div>
+</body>
+</html>
