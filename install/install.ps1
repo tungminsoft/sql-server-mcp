@@ -110,8 +110,16 @@ try {
   # --- Thu muc du lieu: chi Administrators + SYSTEM -------------------------------------------
   New-Item -ItemType Directory -Force $DataDir | Out-Null
   # SID thay vi ten nhom: ten nhom doi theo ngon ngu Windows.
-  & icacls.exe $DataDir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' /T /Q | Out-Null
+  # Chi dat quyen cho THU MUC (khong /T): /T ap /inheritance:r len tung tep co san, ma quyen (OI)(CI)
+  # khong ap duoc len tep, nen tep bi xoa sach quyen - ca SYSTEM cung khong doc duoc (cai lai lan 2).
+  & icacls.exe $DataDir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' /Q | Out-Null
   if ($LASTEXITCODE -ne 0) { Fail "icacls khong dat duoc quyen cho $DataDir" }
+  if (Get-ChildItem $DataDir -Force | Select-Object -First 1) {
+    # Tep co san: nhan lai chu so huu (sua ca tep da bi ban cu xoa quyen), roi cho ke thua quyen thu muc.
+    & takeown.exe /F $DataDir /R /A /D Y | Out-Null
+    & icacls.exe "$DataDir\*" /reset /T /C /Q | Out-Null
+    if ($LASTEXITCODE -ne 0) { Fail "icacls khong dat lai duoc quyen cac tep trong $DataDir" }
+  }
   # Ban go cai nam ngoai app\ de con dung duoc sau khi xoa app\.
   Copy-Item (Join-Path $AppDir 'uninstall.ps1') (Join-Path $Root 'uninstall.ps1') -Force -ErrorAction SilentlyContinue
 
