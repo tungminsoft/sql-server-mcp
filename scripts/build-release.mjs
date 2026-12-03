@@ -119,7 +119,9 @@ const freePort = () =>
 async function verify(file, nodeRelative) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sql-server-mcp-verify-'));
   try {
-    run('tar', ['-xf', file, '-C', tmp]);
+    // tar của GNU (Linux) không đọc zip; bsdtar của Windows thì đọc được.
+    if (file.endsWith('.zip') && process.platform !== 'win32') run('unzip', ['-q', file, '-d', tmp]);
+    else run('tar', ['-xf', file, '-C', tmp]);
     const appDir = path.join(tmp, path.basename(file).replace(/\.(zip|tar\.gz)$/, ''));
     const nodeBin = nodeRelative ? path.join(appDir, nodeRelative) : process.execPath;
     if (!fs.existsSync(nodeBin)) throw new Error(`Gói thiếu ${nodeRelative}`);

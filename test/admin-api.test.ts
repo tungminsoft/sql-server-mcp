@@ -193,6 +193,14 @@ describe('trang quản trị', () => {
     assert.equal((await call('GET', '/api/keys')).status, 401);
   });
 
+  it('PUT ?create=1 (Thêm kết nối, mã tự sinh): mã đã có thì 409, kết nối cũ giữ nguyên', async () => {
+    await setupAndLogin();
+    assert.equal((await call('PUT', '/api/connections/kt-a?create=1', { name: 'Kho A', readString: ADO })).status, 200);
+    assert.equal((await call('PUT', '/api/connections/kt-a?create=1', { name: 'Kho khác', readString: ADO })).status, 409);
+    const list = JSON.parse((await call('GET', '/api/connections')).text);
+    assert.deepEqual(list.map((conn: { id: string; name: string }) => [conn.id, conn.name]), [['kt-a', 'Kho A']]);
+  });
+
   it('PUT kết nối: nhật ký ghi TÊN trường đổi với người làm là quản trị, không bao giờ ghi/trả chuỗi', async () => {
     await setupAndLogin();
     const created = await call('PUT', '/api/connections/kt-a', { name: 'Kho A', readString: ADO, mode: 'chi-doc' });

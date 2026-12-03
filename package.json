@@ -1,6 +1,6 @@
 {
   "name": "sql-server-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "MCP server (Streamable HTTP) cho SQL Server: nhiều kết nối mã hoá, phân quyền và nhật ký theo khoá.",
   "type": "module",
   "license": "MIT",

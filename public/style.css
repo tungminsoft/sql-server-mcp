@@ -35,6 +35,10 @@ button.secondary { background: transparent; color: var(--accent); }
 button.danger { background: transparent; color: var(--danger); border-color: var(--danger); }
 button.link { background: none; border: none; color: var(--accent); padding: 0; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Nút Lưu/Huỷ của form nằm bên phải; nút phụ (vd Thử kết nối) đứng trước nút Lưu thì ở bên trái. */
+form .actions { justify-content: flex-end; }
+form .actions [data-test] { margin-right: auto; }
+form.card > button[type=submit] { display: block; margin-left: auto; }
 .toolbar { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-bottom: 12px; }
 .toolbar label { margin: 0; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }

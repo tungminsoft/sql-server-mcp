@@ -84,7 +84,13 @@ export function createAdminApi(deps: AdminDeps) {
     startSession(res);
   }
 
-  async function putConnection(id: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  /**
+   * `PUT` vừa tạo vừa sửa. `?create=1` (trang quản trị gửi khi Thêm kết nối, mã tự sinh từ tên)
+   * thì mã đã có là 409, không ghi đè: danh sách trên trang có thể cũ (tab khác, import-gateway)
+   * và ghi đè sẽ làm các khoá đang dùng kết nối cũ trỏ sang máy chủ mới mà không ai hay.
+   */
+  async function putConnection(id: string, createOnly: boolean, req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (createOnly && store.view(id)) throw new ServiceError('Mã kết nối đã có.', 409);
     const body = await readJson(req);
     const changed = changedFields(body, store.view(id));
     const started = Date.now();
@@ -134,7 +140,7 @@ export function createAdminApi(deps: AdminDeps) {
     const conn = /^\/api\/connections\/([^/]+)(\/test)?$/.exec(pathname);
     if (conn) {
       const id = decodeSegment(conn[1], 'Mã kết nối');
-      if (method === 'PUT' && !conn[2]) return putConnection(id, req, res);
+      if (method === 'PUT' && !conn[2]) return putConnection(id, url.searchParams.get('create') === '1', req, res);
       if (method === 'DELETE' && !conn[2]) return deleteConnection(id, res);
       if (method === 'POST' && conn[2]) {
         try {

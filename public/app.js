@@ -139,7 +139,6 @@ let editingConn = null;
 function renderConnections() {
   const rows = connections.map((conn) =>
     el('tr', {},
-      el('td', {}, el('code', {}, conn.id)),
       el('td', {}, conn.name),
       el('td', {}, conn.server),
       el('td', {}, conn.database),
@@ -151,16 +150,27 @@ function renderConnections() {
       )),
     ),
   );
-  $('#conn-rows').replaceChildren(...(rows.length ? rows : [el('tr', {}, el('td', { class: 'empty', colSpan: 6 }, 'Chưa có kết nối nào.'))]));
+  $('#conn-rows').replaceChildren(...(rows.length ? rows : [el('tr', {}, el('td', { class: 'empty', colSpan: 5 }, 'Chưa có kết nối nào.'))]));
+}
+
+/**
+ * Mã kết nối tự sinh từ tên lúc thêm mới, người dùng không phải nhập. Mã cố định sau khi tạo
+ * (khoá và nhật ký gắn theo mã), nên đổi tên về sau không đổi mã. Trùng thì thêm -2, -3...
+ */
+function connIdFromName(name) {
+  const base = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'ket-noi';
+  const taken = new Set(connections.map((conn) => conn.id));
+  let id = base;
+  for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
+  return id;
 }
 
 function openConnForm(conn) {
   editingConn = conn || null;
   connForm.reset();
   connForm.hidden = false;
-  $('[data-title]', connForm).textContent = conn ? `Sửa kết nối ${conn.id}` : 'Thêm kết nối';
-  connForm.id.value = conn ? conn.id : '';
-  connForm.id.readOnly = Boolean(conn);
+  $('[data-title]', connForm).textContent = conn ? `Sửa kết nối ${conn.name}` : 'Thêm kết nối';
   connForm.name.value = conn ? conn.name : '';
   connForm.mode.value = conn ? conn.mode : 'chi-doc';
   connForm.encrypt.checked = conn ? conn.encrypt : true;
@@ -225,7 +235,14 @@ connForm.addEventListener('submit', (event) => {
   const box = $('[data-result]', connForm);
   busy(connForm.querySelector('button[type=submit]'), box, async () => {
     box.className = 'result fail';
-    await api('PUT', `/api/connections/${encodeURIComponent(connForm.id.value.trim())}`, connBody());
+    if (editingConn) {
+      await api('PUT', `/api/connections/${encodeURIComponent(editingConn.id)}`, connBody());
+    } else {
+      // Đọc lại danh sách trước khi sinh mã (trang có thể cũ); server vẫn chặn trùng bằng ?create=1.
+      connections = await api('GET', '/api/connections');
+      const id = connIdFromName(connForm.name.value);
+      await api('PUT', `/api/connections/${encodeURIComponent(id)}?create=1`, connBody());
+    }
     connForm.hidden = true;
     toast('Đã lưu kết nối.');
     await refreshAll();
@@ -243,7 +260,7 @@ async function testSaved(conn, button) {
 }
 
 async function deleteConn(conn) {
-  if (!confirm(`Xoá kết nối "${conn.name}" (${conn.id})? Các khoá đang dùng kết nối này sẽ mất quyền với nó. Không hoàn tác được.`)) return;
+  if (!confirm(`Xoá kết nối "${conn.name}"? Các khoá đang dùng kết nối này sẽ mất quyền với nó. Không hoàn tác được.`)) return;
   await busy(null, null, async () => {
     await api('DELETE', `/api/connections/${encodeURIComponent(conn.id)}`);
     toast('Đã xoá kết nối.');
@@ -286,7 +303,7 @@ function openKeyForm(key) {
   const checks = connections.map((conn) =>
     el('label', {},
       el('input', { type: 'checkbox', value: conn.id, checked: Boolean(key && key.connections.includes(conn.id)) }),
-      `${conn.name} (${conn.id}, ${MODE_LABEL[conn.mode]})`,
+      `${conn.name} (${MODE_LABEL[conn.mode]})`,
     ),
   );
   $('[data-conn-checks]', keyForm).replaceChildren(...(checks.length ? checks : [el('p', { class: 'hint' }, 'Chưa có kết nối nào: thêm kết nối trước.')]));
@@ -344,7 +361,7 @@ function renderLogFilters() {
     select.replaceChildren(el('option', { value: '' }, 'Tất cả'), ...items.map((item) => el('option', { value: item.id }, label(item))));
     select.value = items.some((item) => item.id === current) ? current : '';
   };
-  fill($('#log-conn'), connections, (conn) => `${conn.name} (${conn.id})`);
+  fill($('#log-conn'), connections, (conn) => conn.name);
   fill($('#log-key'), keys, (key) => key.name);
 }
 
@@ -357,7 +374,7 @@ async function loadLogs() {
     const rows = entries.map((entry) =>
       el('tr', {},
         el('td', {}, formatTime(entry.at)),
-        el('td', {}, entry.connection),
+        el('td', {}, connections.find((conn) => conn.id === entry.connection)?.name || entry.connection),
         el('td', {}, TOOL_LABEL[entry.tool] || entry.tool),
         el('td', {}, entry.actor?.kind === 'key' ? entry.actor.keyName : 'Quản trị'),
         el('td', { class: 'sql' }, entry.sql || (entry.changed ? `Đổi: ${entry.changed.join(', ')}` : '')),
